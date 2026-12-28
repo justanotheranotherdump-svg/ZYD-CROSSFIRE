@@ -93,6 +93,15 @@ function useEventLine() {
   return total > 0 ? val(counts) : bad(counts) + dim(" (item not reporting use)");
 }
 
+function throwLine() {
+  const stats = getThrowableStats();
+  const face = stats.lastFace ? ` · last ${stats.lastFace}` : "";
+  const block = stats.lastBlock ? ` ${stats.lastBlock.replace("minecraft:", "")}` : "";
+  const error = stats.lastError ? bad(` · ${stats.lastError}`) : "";
+  return `${stats.live} live · ${stats.thrown} thrown · ${stats.bounces} bounces${face}${block}${error}` +
+    "  (/scriptevent zyd:throw [speed])";
+}
+
 function fireLine() {
   const ticks = getHoldFireInterval();
   return `${ticks} tick${ticks === 1 ? "" : "s"} between shots · ${roundsPerMinute(ticks)} rounds/min` +
@@ -133,6 +142,7 @@ function fullReport(result, benchResult) {
     `${label("aim")}       ${val(aimLine())}` + dim("  (/scriptevent zyd:los_lift|pitch|width <n>)"),
     `${label("fire")}      ${val(fireLine())}`,
     `${label("useEvt")}    ${useEventLine()}`,
+    `${label("throw")}     ${val(throwLine())}`,
     `${label("verdict")}   ${result.hit.kind === "range" ? ok(verdictOf(result)) : bad(verdictOf(result))}`,
   ];
   return lines.join("\n");
@@ -260,6 +270,11 @@ export function startLosDebug() {
   // Held right-click -> keep firing. Only the tester item can do this: an item
   // needs a use state (a long use_duration) before the engine reports a start
   // and a stop, and a vanilla stick has none.
+  // A throwable has no lifetime of its own: anything left by a previous world
+  // session would stand in place forever.
+  const stray = purgeThrowables();
+  if (stray > 0) console.warn(`[ZYD Crossfire] removed ${stray} stray throwable(s)`);
+
   world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => {
     if (!isDebugItem(itemStack)) return;
     useEvents.start++;
@@ -309,6 +324,30 @@ export function startLosDebug() {
           startHoldFire(sourceEntity, (player) => runDebug(player, { repeat: true }));
           sourceEntity.sendMessage(`§aZYD LOS hold fire: §f${fireLine()}`);
         }
+        return;
+      }
+
+      // /scriptevent zyd:throw [speed] - throw our own object and watch it
+      // bounce. Speed is in blocks per tick; blank uses the default.
+      if (id === "zyd:throw") {
+        if (!sourceEntity || !("isValid" in sourceEntity) || !sourceEntity.isValid) return;
+        const asked = Number.parseFloat(String(message ?? "").trim());
+        const speed = Number.isFinite(asked) && asked > 0 ? asked : THROW_SPEED;
+        const result = throwObject(sourceEntity, { speed });
+        if (result.error) {
+          sourceEntity.sendMessage(`§cZYD throw failed: §f${result.error}`);
+        } else {
+          sourceEntity.sendMessage(`§aZYD throw: §fspeed ${speed.toFixed(2)} b/tick · §7${activeThrowables()} live`);
+        }
+        return;
+      }
+
+      // /scriptevent zyd:throw_clear - remove every thrown object right now.
+      if (id === "zyd:throw_clear") {
+        clearThrowables();
+        const text = `§aZYD throw: §fcleared`;
+        if (sourceEntity && "sendMessage" in sourceEntity) sourceEntity.sendMessage(text);
+        else world.sendMessage(text);
         return;
       }
 
