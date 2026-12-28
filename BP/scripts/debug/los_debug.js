@@ -32,6 +32,14 @@ import {
   startHoldFire,
   stopHoldFire,
 } from "../weapons/fire_control.js";
+import {
+  throwObject,
+  clearThrowables,
+  purgeThrowables,
+  getThrowableStats,
+  activeThrowables,
+  DEFAULT_SPEED as THROW_SPEED,
+} from "../weapons/throwables.js";
 import { bench } from "../util/bench.js";
 import { fmtVec, fmtNum } from "../util/vec.js";
 
