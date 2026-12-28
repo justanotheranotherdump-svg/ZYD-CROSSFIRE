@@ -38,8 +38,8 @@
       },
       "minecraft:particle_appearance_billboard": {
         "size": [
-          "0.13",
-          "0.13"
+          "math.max(variable.zyd_size, 0.13)",
+          "math.max(variable.zyd_size, 0.13)"
         ],
         "facing_camera_mode": "lookat_xyz",
         "uv": {

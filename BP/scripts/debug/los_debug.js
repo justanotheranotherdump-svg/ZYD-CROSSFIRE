@@ -13,7 +13,10 @@ import { resolveShot, verdictOf, passedThroughNano } from "../weapons/ballistics
 import { getNanoCacheStats, looksNano } from "../weapons/nano_shapes.js";
 import {
   drawLineOfSight,
+  getAimTuning,
   getTracerStyle,
+  resetAimTuning,
+  setAimTuning,
   setTracerStyle,
   TRACER_STYLES,
 } from "../feedback/los_tracer.js";
@@ -64,6 +67,11 @@ function nanoLine(result) {
   return dim("no baked block on the ray");
 }
 
+function aimLine() {
+  const aim = getAimTuning();
+  return `lift ${fmtNum(aim.lift, 2)}b · pitch ${fmtNum(aim.pitch, 2)}° · width ${fmtNum(aim.width, 2)}b`;
+}
+
 function actionBarLine(result) {
   const verdict = result.hit.kind === "range" ? ok("CLEAR") : bad("BLOCKED");
   const through = passedThroughNano(result) ? " §d(hole)" : "";
@@ -95,6 +103,7 @@ function fullReport(result, benchResult) {
     `${label("bench")}     ${val(`avg ${us(benchResult.avgUs)} over ${benchResult.iterations} runs · max ${benchResult.maxMs} ms`)}`,
     `${label("nanoCache")} ${val(`hit ${nanoCache.hits} · miss ${nanoCache.misses}`)}`,
     `${label("style")}     ${val(getTracerStyle())}` + dim(`  (/scriptevent zyd:los_style ${TRACER_STYLES.join("|")})`),
+    `${label("aim")}       ${val(aimLine())}` + dim("  (/scriptevent zyd:los_lift|pitch|width <n>)"),
     `${label("verdict")}   ${result.hit.kind === "range" ? ok(verdictOf(result)) : bad(verdictOf(result))}`,
   ];
   return lines.join("\n");
@@ -142,6 +151,34 @@ function runDebug(player, { benchRun = false } = {}) {
   player.sendMessage(fullReport(result, benchResult));
 }
 
+/** Handles one tracer scriptevent and returns the line to echo, or undefined. */
+function tracerCommand(id, message) {
+  const arg = message.toLowerCase();
+
+  if (id === "zyd:los_style") {
+    const applied = setTracerStyle(arg);
+    return TRACER_STYLES.includes(arg)
+      ? `§aZYD LOS style: §f${applied}`
+      : `§cUnknown style "${message}" §7- use ${TRACER_STYLES.join(" / ")}`;
+  }
+
+  if (id === "zyd:los_reset") {
+    resetAimTuning();
+    return `§aZYD LOS aim reset: §f${aimLine()}`;
+  }
+
+  if (id === "zyd:los_lift" || id === "zyd:los_pitch" || id === "zyd:los_width") {
+    const value = Number.parseFloat(arg);
+    if (!Number.isFinite(value)) {
+      return `§c"${message}" is not a number §7- e.g. /scriptevent ${id} 0.15`;
+    }
+    setAimTuning({ [id.slice("zyd:los_".length)]: value });
+    return `§aZYD LOS aim: §f${aimLine()}`;
+  }
+
+  return undefined;
+}
+
 /** Registers the custom item component and the input hooks. */
 export function startLosDebug() {
   system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
@@ -170,15 +207,16 @@ export function startLosDebug() {
     lastRunTick.delete(playerId);
   });
 
-  // /scriptevent zyd:los_style <line|beam|off>
+  // Live tracer settings, no rebuild needed:
+  //   /scriptevent zyd:los_style <line|beam|off>
+  //   /scriptevent zyd:los_lift  <blocks>    raise the drawn stroke
+  //   /scriptevent zyd:los_pitch <degrees>   tilt the drawn stroke up
+  //   /scriptevent zyd:los_width <blocks>    beam thickness
+  //   /scriptevent zyd:los_reset
   system.afterEvents.scriptEventReceive.subscribe(
     ({ id, message, sourceEntity }) => {
-      if (id !== "zyd:los_style") return;
-      const next = String(message ?? "").trim().toLowerCase();
-      const applied = setTracerStyle(next);
-      const text = TRACER_STYLES.includes(next)
-        ? `§aZYD LOS style: §f${applied}`
-        : `§cUnknown style "${next}" §7- use ${TRACER_STYLES.join(" / ")}`;
+      const text = tracerCommand(id, String(message ?? "").trim());
+      if (!text) return;
       try {
         if (sourceEntity && "sendMessage" in sourceEntity) sourceEntity.sendMessage(text);
         else world.sendMessage(text);
