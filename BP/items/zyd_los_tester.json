@@ -16,10 +16,11 @@
       "minecraft:hand_equipped": true,
       "minecraft:can_destroy_in_creative": true,
       "minecraft:use_modifiers": {
-        "use_duration": 0.05,
+        "use_duration": 600.0,
         "movement_modifier": 1.0
       },
-      "zyd:los_debug": {}
+      "zyd:los_debug": {},
+      "minecraft:use_animation": "bow"
     }
   }
 }

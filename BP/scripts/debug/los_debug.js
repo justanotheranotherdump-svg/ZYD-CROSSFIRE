@@ -3,6 +3,9 @@
 // Right-click with a stick (or the ZYD LOS Tester item):
 //   - draws the line the shot would take, fading out over one second
 //   - prints a one-line summary in the action bar
+// Hold right-click with the ZYD LOS Tester:
+//   - keeps firing at the fire rate (/scriptevent zyd:los_rate <ticks>)
+//   - the stick cannot do this: a vanilla item has no use state to hold
 // Sneak + right-click:
 //   - prints the full report in chat
 //   - runs the resolver 100 times to report a microsecond average
@@ -20,6 +23,14 @@ import {
   setTracerStyle,
   TRACER_STYLES,
 } from "../feedback/los_tracer.js";
+import {
+  getHoldFireInterval,
+  isFiring,
+  roundsPerMinute,
+  setHoldFireInterval,
+  startHoldFire,
+  stopHoldFire,
+} from "../weapons/fire_control.js";
 import { bench } from "../util/bench.js";
 import { fmtVec, fmtNum } from "../util/vec.js";
 
@@ -72,6 +83,12 @@ function aimLine() {
   return `lift ${fmtNum(aim.lift, 2)}b · pitch ${fmtNum(aim.pitch, 2)}° · width ${fmtNum(aim.width, 3)}b`;
 }
 
+function fireLine() {
+  const ticks = getHoldFireInterval();
+  return `${ticks} tick${ticks === 1 ? "" : "s"} between shots · ${roundsPerMinute(ticks)} rounds/min` +
+    "  (/scriptevent zyd:los_rate <ticks>)";
+}
+
 function actionBarLine(result) {
   const verdict = result.hit.kind === "range" ? ok("CLEAR") : bad("BLOCKED");
   const through = passedThroughNano(result) ? " §d(hole)" : "";
@@ -104,17 +121,21 @@ function fullReport(result, benchResult) {
     `${label("nanoCache")} ${val(`hit ${nanoCache.hits} · miss ${nanoCache.misses}`)}`,
     `${label("style")}     ${val(getTracerStyle())}` + dim(`  (/scriptevent zyd:los_style ${TRACER_STYLES.join("|")})`),
     `${label("aim")}       ${val(aimLine())}` + dim("  (/scriptevent zyd:los_lift|pitch|width <n>)"),
+    `${label("fire")}      ${val(fireLine())}`,
     `${label("verdict")}   ${result.hit.kind === "range" ? ok(verdictOf(result)) : bad(verdictOf(result))}`,
   ];
   return lines.join("\n");
 }
 
-function runDebug(player, { benchRun = false } = {}) {
+function runDebug(player, { benchRun = false, repeat = false } = {}) {
   if (!player?.isValid) return;
 
+  // Several events land on one click (item use, block interact, the component),
+  // so a plain shot is throttled. A repeating shot still never runs twice in the
+  // same tick, but it is allowed to run every tick when the rate is that fast.
   const tick = system.currentTick;
   const last = lastRunTick.get(player.id) ?? -100;
-  if (tick - last < THROTTLE_TICKS) return;
+  if (repeat ? tick === last : tick - last < THROTTLE_TICKS) return;
   lastRunTick.set(player.id, tick);
 
   let result;
@@ -132,7 +153,9 @@ function runDebug(player, { benchRun = false } = {}) {
     player.sendMessage(bad(`Tracer failed: ${error?.name ?? "Error"} ${error?.message ?? ""}`));
   }
 
-  const wantsReport = benchRun || player.isSneaking;
+  // Never benchmark while repeating: that would be 100 extra shots ten times a
+  // second, which is exactly how a hold-fire feature gets blamed for lag.
+  const wantsReport = benchRun || (player.isSneaking && !repeat);
   try {
     player.onScreenDisplay.setActionBar(actionBarLine(result));
   } catch {
@@ -151,6 +174,18 @@ function runDebug(player, { benchRun = false } = {}) {
   player.sendMessage(fullReport(result, benchResult));
 }
 
+/** The item in the player's main hand, or undefined. */
+function heldItem(player) {
+  try {
+    return player.getComponent("minecraft:equippable")?.getEquipment("Mainhand");
+  } catch {
+    return undefined;
+  }
+}
+
+/** True while the player is still holding something that can fire. */
+const stillHoldingTester = (player) => isDebugItem(heldItem(player));
+
 /** Handles one tracer scriptevent and returns the line to echo, or undefined. */
 function tracerCommand(id, message) {
   const arg = message.toLowerCase();
@@ -160,6 +195,15 @@ function tracerCommand(id, message) {
     return TRACER_STYLES.includes(arg)
       ? `§aZYD LOS style: §f${applied}`
       : `§cUnknown style "${message}" §7- use ${TRACER_STYLES.join(" / ")}`;
+  }
+
+  if (id === "zyd:los_rate") {
+    const value = Number.parseFloat(arg);
+    if (!Number.isFinite(value)) {
+      return `§c"${message}" is not a number §7- e.g. /scriptevent zyd:los_rate 2`;
+    }
+    setHoldFireInterval(value);
+    return `§aZYD LOS fire: §f${fireLine()}`;
   }
 
   if (id === "zyd:los_reset") {
@@ -202,9 +246,27 @@ export function startLosDebug() {
     if (isDebugItem(itemStack)) runDebug(source);
   });
 
-  // Forget players that leave, so the throttle map cannot grow forever.
+  // Held right-click -> keep firing. Only the tester item can do this: an item
+  // needs a use state (a long use_duration) before the engine reports a start
+  // and a stop, and a vanilla stick has none.
+  world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => {
+    if (!isDebugItem(itemStack)) return;
+    startHoldFire(source, (player) => runDebug(player, { repeat: true }), {
+      holding: stillHoldingTester,
+    });
+  });
+
+  world.afterEvents.itemStopUse.subscribe(({ source }) => stopHoldFire(source.id));
+  world.afterEvents.itemCompleteUse.subscribe(({ source }) => stopHoldFire(source.id));
+
+  // Forget players that leave, so nothing keeps firing or grows forever.
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     lastRunTick.delete(playerId);
+    stopHoldFire(playerId);
+  });
+
+  world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
+    if (deadEntity?.typeId === "minecraft:player") stopHoldFire(deadEntity.id);
   });
 
   // Live tracer settings, no rebuild needed:
@@ -212,9 +274,25 @@ export function startLosDebug() {
   //   /scriptevent zyd:los_lift  <blocks>    raise the drawn stroke
   //   /scriptevent zyd:los_pitch <degrees>   tilt the drawn stroke up
   //   /scriptevent zyd:los_width <blocks>    line thickness
+  //   /scriptevent zyd:los_rate  <ticks>     hold-fire cadence
+  //   /scriptevent zyd:los_hold             toggle repeating fire by hand
   //   /scriptevent zyd:los_reset
   system.afterEvents.scriptEventReceive.subscribe(
     ({ id, message, sourceEntity }) => {
+      // /scriptevent zyd:los_hold - start or stop repeating fire for whoever
+      // ran it. A manual fallback for testing the cadence by hand.
+      if (id === "zyd:los_hold") {
+        if (!sourceEntity || !("isValid" in sourceEntity) || !sourceEntity.isValid) return;
+        if (isFiring(sourceEntity.id)) {
+          stopHoldFire(sourceEntity.id);
+          sourceEntity.sendMessage(`§aZYD LOS hold fire: §cstopped`);
+        } else {
+          startHoldFire(sourceEntity, (player) => runDebug(player, { repeat: true }));
+          sourceEntity.sendMessage(`§aZYD LOS hold fire: §f${fireLine()}`);
+        }
+        return;
+      }
+
       const text = tracerCommand(id, String(message ?? "").trim());
       if (!text) return;
       try {
