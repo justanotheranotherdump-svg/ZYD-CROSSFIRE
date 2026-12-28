@@ -1,18 +1,30 @@
 // ZYD Crossfire - the visible line of sight (debug only).
 //
-// Two styles, switchable in game with /scriptevent zyd:los_style <line|beam|off>:
+// Styles, switchable in game with /scriptevent zyd:los_style <line|beam|off>:
 //
-//   line - a dense row of green glowing dots. Always works: it is just many
-//          small particles, and it is the default.
-//   beam - ONE particle whose texture is stretched along the shot. A real beam
-//          from a single spawn, but it depends on Bedrock honouring a Molang
-//          direction in the emitter, which is why it is opt-in.
+//   line - a dense chain of green glowing dots. Default. Needs nothing from the
+//          engine beyond "spawn a particle here", so it cannot break.
+//   beam - ONE particle whose texture is stretched along the whole shot. Reads
+//          as a single stroke, but depends on Bedrock honouring the Molang
+//          direction handed to the emitter.
 //
-// Both fade out over one second inside the particle itself (alpha falls to
-// zero as the particle ages), so the script spawns once and never has to clean
-// anything up. No entities are created.
+// ---------------------------------------------------------------------------
+// AIM CALIBRATION
+//
+// If the stroke does not sit on the crosshair, tune it live instead of editing
+// code - every value is applied to the drawing only, never to the shot itself:
+//
+//   /scriptevent zyd:los_lift  0.15    raise the whole stroke by N blocks
+//   /scriptevent zyd:los_pitch 1.5     tilt the drawn stroke up by N degrees
+//   /scriptevent zyd:los_width 0.04    stroke thickness (0.08 = shipped)
+//
+// Once a value looks right, put it in DEFAULT_AIM below so it survives a
+// restart. lift is a straight world-up shift; pitch rotates around the eye, so
+// they fix different problems: lift moves the near end most, pitch moves the far
+// end most.
+// ---------------------------------------------------------------------------
 import { MolangVariableMap } from "@minecraft/server";
-import { add, scale } from "../util/vec.js";
+import { add, scale, normalize } from "../util/vec.js";
 
 const LINE_CLEAR = "zyd:los_tracer_clear";
 const LINE_BLOCKED = "zyd:los_tracer_block";
@@ -20,9 +32,33 @@ const BEAM_CLEAR = "zyd:los_beam_clear";
 const BEAM_BLOCKED = "zyd:los_beam_block";
 const IMPACT = "zyd:los_impact";
 
-const START_OFFSET = 0.9; // keep the line out of the camera near plane
-const LINE_SPACING = 0.12; // dots per block - dense enough to read as a stroke
-const MAX_POINTS = 160; // hard cap so a 100 block shot cannot spam particles
+const START_OFFSET = 0.9; // keep the stroke out of the camera near plane
+const MAX_POINTS = 160; // particle budget per shot
+
+// The dot chain grows instead of using a fixed spacing: near the eye the dots are
+// small and close, further out they are bigger and further apart, so the stroke
+// keeps the same apparent width on screen instead of turning into a dotted line.
+//
+// SIZE_RATIO is the only thinness knob, and it is an angle in disguise: a dot's
+// diameter is SIZE_RATIO x its distance, so 0.042 is about 2.4 degrees wide.
+// The step between dots is derived from that size (see STEP_OVERLAP), which
+// means lowering SIZE_RATIO makes the line thinner and can never open a gap -
+// it only shortens how far the chain reaches within MAX_POINTS. Raise
+// MAX_POINTS if you want a thin line to still cover the whole 100 block range.
+const SIZE_RATIO = 0.042; // ~2.4 deg wide; try 0.03 for a hairline
+const STEP_OVERLAP = 1.42; // dot size / step; above 1 means neighbours overlap
+const MIN_STEP = 0.07;
+const MIN_DOT_SIZE = 0.1;
+const MAX_DOT_SIZE = 8; // only reached by absurd ranges
+
+/** Shipped calibration. Edit these numbers to change the default look. */
+const DEFAULT_AIM = {
+  lift: 0, // blocks, straight up
+  pitch: 0, // degrees, positive = tilt the drawn line up
+  width: 0.08, // particle beam thickness in blocks (dot thinness = SIZE_RATIO)
+};
+
+const aim = { ...DEFAULT_AIM };
 
 export const TRACER_STYLES = ["line", "beam", "off"];
 let style = "line";
@@ -33,6 +69,25 @@ export function setTracerStyle(next) {
 }
 
 export const getTracerStyle = () => style;
+
+export const getAimTuning = () => ({ ...aim });
+
+/**
+ * Applies one or more calibration values, ignoring junk. Each value is clamped
+ * to a range that can still be undone in game.
+ */
+export function setAimTuning(patch = {}) {
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  if (Number.isFinite(patch.lift)) aim.lift = clamp(patch.lift, -3, 3);
+  if (Number.isFinite(patch.pitch)) aim.pitch = clamp(patch.pitch, -45, 45);
+  if (Number.isFinite(patch.width)) aim.width = clamp(patch.width, 0.03, 2);
+  return getAimTuning();
+}
+
+export function resetAimTuning() {
+  Object.assign(aim, DEFAULT_AIM);
+  return getAimTuning();
+}
 
 // Debug default: only the shooter sees the line. Flip to true to let nearby
 // players see it too (useful when testing with a second account).
@@ -48,21 +103,48 @@ function lineOfSightSpawner(player) {
     : (id, location, molang) => player.spawnParticle(id, location, molang);
 }
 
+/**
+ * Tilts a direction up (or down) around the horizontal axis that is
+ * perpendicular to it. Used only for drawing.
+ */
+function tiltUp(direction, degrees) {
+  if (!degrees) return direction;
+  const flat = Math.hypot(direction.x, direction.z);
+  if (flat < 1e-6) return direction; // looking straight up or down
+  const swing = (degrees * Math.PI) / 180;
+  const pitch = Math.atan2(direction.y, flat) + swing;
+  const cos = Math.cos(pitch);
+  const heading = { x: direction.x / flat, y: 0, z: direction.z / flat };
+  return normalize({
+    x: heading.x * cos,
+    y: Math.sin(pitch),
+    z: heading.z * cos,
+  });
+}
+
+/** The eye position and direction the stroke is actually drawn along. */
+function drawnRay(origin, direction) {
+  return {
+    origin: { x: origin.x, y: origin.y + aim.lift, z: origin.z },
+    direction: tiltUp(direction, aim.pitch),
+  };
+}
+
 function drawDots(spawn, origin, direction, stopDistance, particle) {
-  const length = Math.max(stopDistance - START_OFFSET, 0);
-  if (length <= 0.01) return;
+  if (stopDistance - START_OFFSET <= 0.01) return;
 
-  const points = Math.min(Math.max(Math.ceil(length / LINE_SPACING), 2), MAX_POINTS);
-  const spacing = length / points;
-
-  for (let i = 0; i <= points; i++) {
-    const t = START_OFFSET + i * spacing;
-    if (t > stopDistance) break;
+  let t = START_OFFSET;
+  for (let i = 0; i < MAX_POINTS && t <= stopDistance; i++) {
+    const size = Math.min(MAX_DOT_SIZE, Math.max(MIN_DOT_SIZE, t * SIZE_RATIO));
     try {
-      spawn(particle, add(origin, scale(direction, t)));
+      const molang = new MolangVariableMap();
+      molang.setFloat("zyd_size", size);
+      spawn(particle, add(origin, scale(direction, t)), molang);
     } catch {
       break; // a particle failing must never break the readout
     }
+    // Step comes from the size, so the dots always overlap by the same margin.
+    t += Math.max(MIN_STEP, size / STEP_OVERLAP);
   }
 }
 
@@ -74,6 +156,7 @@ function drawBeam(spawn, origin, direction, stopDistance, particle) {
     const molang = new MolangVariableMap();
     molang.setVector3("zyd_dir", direction);
     molang.setFloat("zyd_len", length);
+    molang.setFloat("zyd_width", aim.width);
     // The quad is centred on its spawn point, so place it at the midpoint.
     spawn(particle, add(origin, scale(direction, START_OFFSET + length / 2)), molang);
   } catch {
@@ -88,8 +171,9 @@ function drawBeam(spawn, origin, direction, stopDistance, particle) {
 export function drawLineOfSight(player, result) {
   if (style === "off") return;
 
-  const { origin, direction, solidDistance, hit } = result;
+  const { solidDistance, hit } = result;
   const blocked = hit.kind !== "range";
+  const { origin, direction } = drawnRay(result.origin, result.direction);
   const spawn = lineOfSightSpawner(player);
 
   if (style === "beam") {

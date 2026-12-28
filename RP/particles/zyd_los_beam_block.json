@@ -38,20 +38,20 @@
       },
       "minecraft:particle_appearance_billboard": {
         "size": [
-          "0.22",
-          "variable.zyd_len"
+          "math.max(variable.zyd_width, 0.2)",
+          "math.max(variable.zyd_len, 0.1)"
         ],
         "facing_camera_mode": "direction_y",
         "uv": {
-          "texture_width": 64,
-          "texture_height": 16,
+          "texture_width": 16,
+          "texture_height": 64,
           "uv": [
             0,
             0
           ],
           "uv_size": [
-            64,
-            16
+            16,
+            64
           ]
         }
       },
