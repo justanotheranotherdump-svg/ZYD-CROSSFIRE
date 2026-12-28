@@ -19,7 +19,10 @@
 // no item at all).
 import { system } from "@minecraft/server";
 
-const DEFAULT_INTERVAL_TICKS = 2; // 2 ticks = 600 rounds per minute
+// One shot per tick is the engine's ceiling: the game only ticks 20 times a
+// second, so 1 tick = 1200 rounds per minute and nothing can beat it without
+// firing several shots inside one tick.
+const DEFAULT_INTERVAL_TICKS = 1; // 1 tick = 1200 rounds per minute
 const MIN_INTERVAL_TICKS = 1;
 const MAX_INTERVAL_TICKS = 40; // slower than one shot every two seconds is a click
 

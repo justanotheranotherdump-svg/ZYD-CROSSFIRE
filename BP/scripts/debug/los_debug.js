@@ -4,7 +4,8 @@
 //   - draws the line the shot would take, fading out over one second
 //   - prints a one-line summary in the action bar
 // Hold right-click with the ZYD LOS Tester:
-//   - keeps firing at the fire rate (/scriptevent zyd:los_rate <ticks>)
+//   - keeps firing at the fire rate (/scriptevent zyd:los_rate <ticks>,
+//     default 1 tick = 1200 rounds/min, the most the game can do)
 //   - the stick cannot do this: a vanilla item has no use state to hold
 // Sneak + right-click:
 //   - prints the full report in chat
