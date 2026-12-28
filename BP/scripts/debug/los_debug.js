@@ -10,8 +10,13 @@
 // No damage, no ammo, no gun. This only inspects and visualises a shot.
 import { system, world } from "@minecraft/server";
 import { resolveShot, verdictOf, passedThroughNano } from "../weapons/ballistics.js";
-import { getNanoCacheStats, isNanoBlock } from "../weapons/nano_shapes.js";
-import { drawLineOfSight } from "../feedback/los_tracer.js";
+import { getNanoCacheStats, looksNano } from "../weapons/nano_shapes.js";
+import {
+  drawLineOfSight,
+  getTracerStyle,
+  setTracerStyle,
+  TRACER_STYLES,
+} from "../feedback/los_tracer.js";
 import { bench } from "../util/bench.js";
 import { fmtVec, fmtNum } from "../util/vec.js";
 
@@ -55,7 +60,7 @@ function nanoLine(result) {
     return `${bad("SHAPE DATA MISSING")} ${dim("baked block treated as solid - cross-pack read failed")}`;
   }
   const block = result.hit.block;
-  if (block && !isNanoBlock(block.typeId)) return dim("not a baked block");
+  if (block && !looksNano(block.typeId)) return dim("not a baked block");
   return dim("no baked block on the ray");
 }
 
@@ -89,6 +94,7 @@ function fullReport(result, benchResult) {
     `${label("timing")}    ${val(`block ${result.timing.blockMs} ms · entity ${result.timing.entityMs} ms · total ${result.timing.totalMs} ms`)}`,
     `${label("bench")}     ${val(`avg ${us(benchResult.avgUs)} over ${benchResult.iterations} runs · max ${benchResult.maxMs} ms`)}`,
     `${label("nanoCache")} ${val(`hit ${nanoCache.hits} · miss ${nanoCache.misses}`)}`,
+    `${label("style")}     ${val(getTracerStyle())}` + dim(`  (/scriptevent zyd:los_style ${TRACER_STYLES.join("|")})`),
     `${label("verdict")}   ${result.hit.kind === "range" ? ok(verdictOf(result)) : bad(verdictOf(result))}`,
   ];
   return lines.join("\n");
@@ -163,4 +169,23 @@ export function startLosDebug() {
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
     lastRunTick.delete(playerId);
   });
+
+  // /scriptevent zyd:los_style <line|beam|off>
+  system.afterEvents.scriptEventReceive.subscribe(
+    ({ id, message, sourceEntity }) => {
+      if (id !== "zyd:los_style") return;
+      const next = String(message ?? "").trim().toLowerCase();
+      const applied = setTracerStyle(next);
+      const text = TRACER_STYLES.includes(next)
+        ? `§aZYD LOS style: §f${applied}`
+        : `§cUnknown style "${next}" §7- use ${TRACER_STYLES.join(" / ")}`;
+      try {
+        if (sourceEntity && "sendMessage" in sourceEntity) sourceEntity.sendMessage(text);
+        else world.sendMessage(text);
+      } catch {
+        // a missing player must not break the command
+      }
+    },
+    { namespaces: ["zyd"] }
+  );
 }

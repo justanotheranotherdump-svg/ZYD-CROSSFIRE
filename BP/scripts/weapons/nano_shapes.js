@@ -21,18 +21,18 @@ const AXES = ["x", "y", "z"];
 // (2 seconds) while still removing the JSON parse cost from repeated shots.
 const CACHE_TTL_TICKS = 40;
 
-/** Blocks that may carry baked shape data. */
-const NANO_BLOCK_IDS = new Set([
-  "zyd:chiseled_block",
-  "zyd:advanced_chiseled_block",
-  "zyd:chiseled_block_hidden",
-  "zyd:advanced_chiseled_block_hidden",
-]);
+/**
+ * Human hint only - NanoBits bakes blocks with generated identifiers such as
+ * `zyd:baked_dc_thin_windowus_p3`, so detection never relies on this. The
+ * presence of the shape component is what marks a block as shape-aware.
+ */
+export const looksNano = (typeId) =>
+  typeof typeId === "string" &&
+  (typeId.startsWith("zyd:baked") || typeId.includes("chiseled_block"));
 
 const cache = new Map(); // block key -> { boxes, tick }
 const cacheStats = { hits: 0, misses: 0 };
 
-export const isNanoBlock = (typeId) => NANO_BLOCK_IDS.has(typeId);
 export const getNanoCacheStats = () => ({ ...cacheStats });
 
 /** Block state name NanoBits uses to store one axis of the grid shift. */
@@ -71,11 +71,15 @@ function shiftBoxes(boxes, offset) {
 
 /**
  * The real collision boxes of a baked block, in pixels, or undefined when the
- * block is not shape-aware (or the cross-pack read failed).
+ * block carries no shape component (every ordinary block) or the cross-pack
+ * read failed. This is also the detection step: baked block identifiers are
+ * generated per sculpture, so the component is the only stable marker.
  * Results are cached per block position for a few seconds.
  */
 export function readShapeBoxes(block) {
-  const key = `${block.dimension.id}:${block.location.x},${block.location.y},${block.location.z}`;
+  // The type is part of the key: if a block is replaced at the same position,
+  // the cached boxes must not survive it.
+  const key = `${block.dimension.id}:${block.location.x},${block.location.y},${block.location.z}:${block.typeId}`;
   const tick = system.currentTick;
   const cached = cache.get(key);
   if (cached && tick - cached.tick < CACHE_TTL_TICKS) {
