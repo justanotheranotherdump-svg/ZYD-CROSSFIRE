@@ -33,22 +33,26 @@ const BEAM_BLOCKED = "zyd:los_beam_block";
 const IMPACT = "zyd:los_impact";
 
 const START_OFFSET = 0.9; // keep the stroke out of the camera near plane
-const MAX_POINTS = 160; // particle budget per shot
+const MAX_POINTS = 400; // particle budget per shot (100 blocks needs ~334)
 
 // The dot chain grows instead of using a fixed spacing: near the eye the dots are
 // small and close, further out they are bigger and further apart, so the stroke
 // keeps the same apparent width on screen instead of turning into a dotted line.
 //
 // SIZE_RATIO is the only thinness knob, and it is an angle in disguise: a dot's
-// diameter is SIZE_RATIO x its distance, so 0.042 is about 2.4 degrees wide.
-// The step between dots is derived from that size (see STEP_OVERLAP), which
-// means lowering SIZE_RATIO makes the line thinner and can never open a gap -
-// it only shortens how far the chain reaches within MAX_POINTS. Raise
-// MAX_POINTS if you want a thin line to still cover the whole 100 block range.
-const SIZE_RATIO = 0.042; // ~2.4 deg wide; try 0.03 for a hairline
+// diameter is SIZE_RATIO x its distance, so 0.02 is about 1.2 degrees wide - a
+// few pixels at arm's length. The step between dots is derived from that size
+// (see STEP_OVERLAP), so lowering SIZE_RATIO can never open a gap between dots;
+// it only shortens how far the chain reaches within MAX_POINTS, and 400 is
+// enough for a 1.2 degree line to cover the whole 100 block range.
+//
+// The old MIN_DOT_SIZE of 0.1 was the real reason the stroke looked fat: it made
+// every dot inside the first ~2 blocks a fixed 0.1 blocks across, which is over
+// 6 degrees of screen right in front of your face.
+const SIZE_RATIO = 0.02; // ~1.2 deg wide
 const STEP_OVERLAP = 1.42; // dot size / step; above 1 means neighbours overlap
-const MIN_STEP = 0.07;
-const MIN_DOT_SIZE = 0.1;
+const MIN_STEP = 0.005; // guard against a zero step, not a visual floor
+const MIN_DOT_SIZE = 0.02;
 const MAX_DOT_SIZE = 8; // only reached by absurd ranges
 
 /** Shipped calibration. Edit these numbers to change the default look. */
