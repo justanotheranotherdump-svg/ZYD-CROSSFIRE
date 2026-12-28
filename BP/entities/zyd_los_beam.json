@@ -55,7 +55,7 @@
           "deals_damage": "no"
         }
       },
-      "minecraft:fire_immune": {},
+      "minecraft:fire_immune": true,
       "minecraft:knockback_resistance": {
         "value": 1.0
       }
