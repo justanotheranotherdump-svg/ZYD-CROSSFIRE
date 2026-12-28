@@ -16,7 +16,7 @@
 //
 //   /scriptevent zyd:los_lift  0.15    raise the whole stroke by N blocks
 //   /scriptevent zyd:los_pitch 1.5     tilt the drawn stroke up by N degrees
-//   /scriptevent zyd:los_width 0.3     beam thickness in blocks
+//   /scriptevent zyd:los_width 0.04    stroke thickness (0.08 = shipped)
 //
 // Once a value looks right, put it in DEFAULT_AIM below so it survives a
 // restart. lift is a straight world-up shift; pitch rotates around the eye, so
@@ -33,24 +33,29 @@ const BEAM_BLOCKED = "zyd:los_beam_block";
 const IMPACT = "zyd:los_impact";
 
 const START_OFFSET = 0.9; // keep the stroke out of the camera near plane
-const MAX_POINTS = 96; // particle budget per shot
+const MAX_POINTS = 160; // particle budget per shot
 
-// The dot chain uses *growing* steps instead of a fixed spacing. Near the eye
-// the dots are close together, further out they are further apart and bigger,
-// so the stroke keeps the same apparent width on screen instead of turning into
-// a dotted line past a dozen blocks. STEP_RATIO and SIZE_RATIO are both angles
-// in disguise: step / size = 0.05 / 0.07 means every dot overlaps its neighbour.
-const STEP_RATIO = 0.05;
-const SIZE_RATIO = 0.072;
+// The dot chain grows instead of using a fixed spacing: near the eye the dots are
+// small and close, further out they are bigger and further apart, so the stroke
+// keeps the same apparent width on screen instead of turning into a dotted line.
+//
+// SIZE_RATIO is the only thinness knob, and it is an angle in disguise: a dot's
+// diameter is SIZE_RATIO x its distance, so 0.042 is about 2.4 degrees wide.
+// The step between dots is derived from that size (see STEP_OVERLAP), which
+// means lowering SIZE_RATIO makes the line thinner and can never open a gap -
+// it only shortens how far the chain reaches within MAX_POINTS. Raise
+// MAX_POINTS if you want a thin line to still cover the whole 100 block range.
+const SIZE_RATIO = 0.042; // ~2.4 deg wide; try 0.03 for a hairline
+const STEP_OVERLAP = 1.42; // dot size / step; above 1 means neighbours overlap
 const MIN_STEP = 0.07;
-const MIN_DOT_SIZE = 0.13;
+const MIN_DOT_SIZE = 0.1;
 const MAX_DOT_SIZE = 8; // only reached by absurd ranges
 
-/** Shipped calibration. Edit these three numbers to change the default look. */
+/** Shipped calibration. Edit these numbers to change the default look. */
 const DEFAULT_AIM = {
   lift: 0, // blocks, straight up
   pitch: 0, // degrees, positive = tilt the drawn line up
-  width: 0.22, // beam thickness
+  width: 0.08, // particle beam thickness in blocks (dot thinness = SIZE_RATIO)
 };
 
 const aim = { ...DEFAULT_AIM };
@@ -138,7 +143,8 @@ function drawDots(spawn, origin, direction, stopDistance, particle) {
     } catch {
       break; // a particle failing must never break the readout
     }
-    t += Math.max(MIN_STEP, t * STEP_RATIO);
+    // Step comes from the size, so the dots always overlap by the same margin.
+    t += Math.max(MIN_STEP, size / STEP_OVERLAP);
   }
 }
 
