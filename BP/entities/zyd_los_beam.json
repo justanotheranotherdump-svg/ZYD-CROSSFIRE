@@ -10,19 +10,19 @@
         "zyd:len": {
           "type": "float",
           "range": [
-            0.1,
-            120
+            0.05,
+            120.0
           ],
-          "default": 1,
+          "default": 1.0,
           "client_sync": true
         },
         "zyd:pitch": {
           "type": "float",
           "range": [
-            -90,
-            90
+            -90.0,
+            90.0
           ],
-          "default": 0,
+          "default": 0.0,
           "client_sync": true
         },
         "zyd:color": {
