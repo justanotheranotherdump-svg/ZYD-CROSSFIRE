@@ -1,9 +1,0 @@
-{
-	"resource_pack_name": "ZYD Crossfire",
-	"texture_name": "atlas.items",
-	"texture_data": {
-		"zyd_los_tester": {
-			"textures": "textures/items/stick"
-		}
-	}
-}
