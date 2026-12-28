@@ -7,7 +7,7 @@
 // the real weapon will call the same function and then apply the result.
 import { add, scale, normalize, sub } from "../util/vec.js";
 import {
-  isNanoBlock,
+  looksNano,
   readShapeBoxes,
   traceBoxes,
   cubeEnter,
@@ -70,8 +70,9 @@ export function resolveShot(player, range = 100) {
     const local = sub(cursor, block.location);
     const enterDistance = Math.max(cubeEnter(local, direction), 0);
     const exitDistance = Math.max(cubeExit(local, direction), enterDistance + EPSILON);
-    const shapeAware = isNanoBlock(block.typeId);
-    const boxes = shapeAware ? readShapeBoxes(block) : undefined;
+    // Ask every block: baked NanoBits identifiers are generated per sculpture,
+    // so the shape component is the only dependable marker.
+    const boxes = readShapeBoxes(block);
 
     if (boxes) {
       const near = traceBoxes(local, direction, boxes);
@@ -98,7 +99,7 @@ export function resolveShot(player, range = 100) {
 
     solidDistance = spent + enterDistance;
     hit = {
-      kind: shapeAware ? "nano-unreadable" : "block",
+      kind: looksNano(block.typeId) ? "nano-unreadable" : "block",
       block,
       face: blockHit.face,
     };
