@@ -41,6 +41,9 @@ const THROTTLE_TICKS = 2; // ignore repeated triggers from stacked events
 const BENCH_RUNS = 100;
 
 const lastRunTick = new Map(); // player id -> tick
+// Did the engine ever report the tester's use state? If these stay at zero while
+// holding, the item is not chargeable and the JSON needs another look.
+const useEvents = { start: 0, stop: 0, complete: 0 };
 
 const ok = (text) => `§a${text}`;
 const bad = (text) => `§c${text}`;
@@ -83,6 +86,12 @@ function aimLine() {
   return `lift ${fmtNum(aim.lift, 2)}b · pitch ${fmtNum(aim.pitch, 2)}° · width ${fmtNum(aim.width, 3)}b`;
 }
 
+function useEventLine() {
+  const total = useEvents.start + useEvents.stop + useEvents.complete;
+  const counts = `start ${useEvents.start} · stop ${useEvents.stop} · complete ${useEvents.complete}`;
+  return total > 0 ? val(counts) : bad(counts) + dim(" (item not reporting use)");
+}
+
 function fireLine() {
   const ticks = getHoldFireInterval();
   return `${ticks} tick${ticks === 1 ? "" : "s"} between shots · ${roundsPerMinute(ticks)} rounds/min` +
@@ -122,6 +131,7 @@ function fullReport(result, benchResult) {
     `${label("style")}     ${val(getTracerStyle())}` + dim(`  (/scriptevent zyd:los_style ${TRACER_STYLES.join("|")})`),
     `${label("aim")}       ${val(aimLine())}` + dim("  (/scriptevent zyd:los_lift|pitch|width <n>)"),
     `${label("fire")}      ${val(fireLine())}`,
+    `${label("useEvt")}    ${useEventLine()}`,
     `${label("verdict")}   ${result.hit.kind === "range" ? ok(verdictOf(result)) : bad(verdictOf(result))}`,
   ];
   return lines.join("\n");
@@ -251,13 +261,21 @@ export function startLosDebug() {
   // and a stop, and a vanilla stick has none.
   world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => {
     if (!isDebugItem(itemStack)) return;
+    useEvents.start++;
     startHoldFire(source, (player) => runDebug(player, { repeat: true }), {
       holding: stillHoldingTester,
     });
   });
 
-  world.afterEvents.itemStopUse.subscribe(({ source }) => stopHoldFire(source.id));
-  world.afterEvents.itemCompleteUse.subscribe(({ source }) => stopHoldFire(source.id));
+  world.afterEvents.itemStopUse.subscribe(({ source }) => {
+    useEvents.stop++;
+    stopHoldFire(source.id);
+  });
+
+  world.afterEvents.itemCompleteUse.subscribe(({ source, itemStack }) => {
+    if (isDebugItem(itemStack)) useEvents.complete++;
+    stopHoldFire(source.id);
+  });
 
   // Forget players that leave, so nothing keeps firing or grows forever.
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
