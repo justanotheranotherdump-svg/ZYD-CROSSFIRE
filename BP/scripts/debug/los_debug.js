@@ -17,7 +17,6 @@ import {
   getTracerStyle,
   resetAimTuning,
   setAimTuning,
-  toggleAimFlip,
   setTracerStyle,
   TRACER_STYLES,
 } from "../feedback/los_tracer.js";
@@ -70,7 +69,7 @@ function nanoLine(result) {
 
 function aimLine() {
   const aim = getAimTuning();
-  return `lift ${fmtNum(aim.lift, 2)}b · pitch ${fmtNum(aim.pitch, 2)}° · width ${fmtNum(aim.width, 2)}b · flip ${aim.flip}`;
+  return `lift ${fmtNum(aim.lift, 2)}b · pitch ${fmtNum(aim.pitch, 2)}° · width ${fmtNum(aim.width, 2)}b`;
 }
 
 function actionBarLine(result) {
@@ -163,11 +162,6 @@ function tracerCommand(id, message) {
       : `§cUnknown style "${message}" §7- use ${TRACER_STYLES.join(" / ")}`;
   }
 
-  if (id === "zyd:los_flip") {
-    const next = toggleAimFlip();
-    return `§aZYD LOS aim: §f${aimLine()} §7(pitch drawn ${next.flip === 1 ? "as-is" : "mirrored"})`;
-  }
-
   if (id === "zyd:los_reset") {
     resetAimTuning();
     return `§aZYD LOS aim reset: §f${aimLine()}`;
@@ -218,7 +212,6 @@ export function startLosDebug() {
   //   /scriptevent zyd:los_lift  <blocks>    raise the drawn stroke
   //   /scriptevent zyd:los_pitch <degrees>   tilt the drawn stroke up
   //   /scriptevent zyd:los_width <blocks>    beam thickness
-  //   /scriptevent zyd:los_flip              mirror the drawn pitch
   //   /scriptevent zyd:los_reset
   system.afterEvents.scriptEventReceive.subscribe(
     ({ id, message, sourceEntity }) => {
