@@ -9,6 +9,7 @@ import { system, world } from "@minecraft/server";
 import { add, scale, normalize, length, distance } from "../util/vec.js";
 import { castSegment } from "./segment_cast.js";
 import { drawBlastIndicator } from "../feedback/blast_indicator.js";
+import { barLocked } from "../feedback/action_bar.js";
 import { flash, stun, startSmoke, startFire, clearSmokes } from "../feedback/throwable_effects.js";
 import { THROWABLES } from "./throwable_config.js";
 import {
@@ -151,7 +152,9 @@ function showCountdowns() {
     try {
       if (session.owner?.isValid) {
         const info = session.debug ? ` §7| bounces §f${session.state.bounces} §7| speed §f${length(session.state.vel).toFixed(2)}` : "";
-        session.owner.onScreenDisplay.setActionBar(`${color}${session.label} ${seconds.toFixed(1)}s${info}`);
+        if (!barLocked(session.owner.id)) {
+          session.owner.onScreenDisplay.setActionBar(`${color}${session.label} ${seconds.toFixed(1)}s${info}`);
+        }
       }
     } catch {
       // A disconnected thrower must not interrupt the physics tick.

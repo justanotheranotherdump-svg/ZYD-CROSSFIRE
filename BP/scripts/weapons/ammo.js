@@ -7,6 +7,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { AMMO, ammoItem } from "./ammo_config.js";
 import { onControl } from "./controls.js";
+import { barLocked } from "../feedback/action_bar.js";
 
 const MODE_PROPERTY = "zyd:ammo_mode";
 const GIVE_MAGAZINES = 4; // spare magazines from "give"
@@ -169,7 +170,9 @@ function tick() {
       }
       const done = Math.floor(((system.currentTick - start) / (end - start)) * 20);
       const left = ((end - system.currentTick) / 20).toFixed(1);
-      player.onScreenDisplay.setActionBar(`§eReloading §a${"|".repeat(done)}§8${"|".repeat(20 - done)} §f${left}s`);
+      if (!barLocked(player.id)) {
+        player.onScreenDisplay.setActionBar(`§eReloading §a${"|".repeat(done)}§8${"|".repeat(20 - done)} §f${left}s`);
+      }
     } catch {
       reloads.delete(id);
     }
@@ -195,7 +198,7 @@ function watchHeld() {
       const itemId = heldId(player);
       if (shown.get(player.id) !== gunId) {
         shown.set(player.id, gunId);
-        player.onScreenDisplay.setActionBar(ammoText(player, itemId));
+        if (!barLocked(player.id)) player.onScreenDisplay.setActionBar(ammoText(player, itemId));
       }
       const state = stateOf(gunId, itemId);
       if (state.mag === 0 && hasSupply(player, AMMO[itemId], state)) startReload(player, itemId);

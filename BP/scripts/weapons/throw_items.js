@@ -5,6 +5,7 @@
 import { MolangVariableMap, system, world } from "@minecraft/server";
 import { throwObject, predictThrowPath, explodeAt, PROJECTILE_RADIUS } from "./throwables.js";
 import { THROWABLES, throwableByItem, setSmokeColor, setCook } from "./throwable_config.js";
+import { barLocked } from "../feedback/action_bar.js";
 
 const PREVIEW_PARTICLE = "zyd:throw_preview_line";
 const PREVIEW_INTERVAL = 4;
@@ -148,7 +149,7 @@ function tick() {
         explodeAt(player, type);
         continue;
       }
-      player.onScreenDisplay.setActionBar(`§c${config.label} ${left.toFixed(1)}s`);
+      if (!barLocked(player.id)) player.onScreenDisplay.setActionBar(`§c${config.label} ${left.toFixed(1)}s`);
     }
     if ((now - start) % PREVIEW_INTERVAL === 0) drawPreview(player, type);
   }

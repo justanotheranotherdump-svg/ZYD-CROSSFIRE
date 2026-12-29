@@ -6,6 +6,7 @@
 // The test dummy shows the numbers in every mode.
 import { EntityDamageCause, MolangVariableMap, system, world } from "@minecraft/server";
 import { armorReduction, protectionReduction } from "./armor_config.js";
+import { sayBar } from "../feedback/action_bar.js";
 
 const MAX_HP = 100;
 const RESET_TICKS = 40; // pretend HP refills 2 seconds after going down
@@ -166,7 +167,9 @@ function burnTick() {
       if (system.currentTick - (burnedAt.get(id) ?? 0) < burn.gap) continue;
       burnedAt.set(id, system.currentTick);
       const damage = wholeDamage(reduced(target, "BURN", burn.damage));
-      tell(burn.owner, [`§f${nameOf(target)} ${takeHit(target, damage, "§6Burn", burn.owner)}`]);
+      const line = takeHit(target, damage, "§6Burn", burn.owner);
+      tell(burn.owner, [`§f${nameOf(target)} ${line}`]);
+      tellVictim(target, line);
     } catch {
       burning.delete(id);
     }
@@ -209,13 +212,23 @@ function targetsNear(dimension, position, radius, owner) {
 }
 
 function tell(owner, lines) {
-  if (owner?.isValid && lines.length) owner.onScreenDisplay.setActionBar(lines.join(" §8| "));
+  if (owner?.isValid && lines.length) sayBar(owner, lines.join(" §8| "));
+}
+
+/**
+ * The victim reads its own numbers even when someone else caused them, and
+ * always reads them when it hurt itself (own grenade, own fire).
+ */
+function tellVictim(target, line) {
+  if (target?.typeId === "minecraft:player") sayBar(target, line);
 }
 
 /** One knife hit on one target. */
 export function meleeDamage(target, damage, label, owner) {
   if (!registers(target, owner)) return;
-  tell(owner, [`§f${nameOf(target)} ${takeHit(target, wholeDamage(reduced(target, "BODY", damage)), `§6${label}`, owner)}`]);
+  const line = takeHit(target, wholeDamage(reduced(target, "BODY", damage)), `§6${label}`, owner);
+  tell(owner, [`§f${nameOf(target)} ${line}`]);
+  tellVictim(target, line);
 }
 
 /**
@@ -234,7 +247,9 @@ export function areaDamage(dimension, position, rings, owner, label, isBlocked, 
       if (system.currentTick - (burnedAt.get(target.id) ?? -ring.gap) < ring.gap) continue;
       burnedAt.set(target.id, system.currentTick);
     }
-    lines.push(`§f${nameOf(target)} ${takeHit(target, wholeDamage(reduced(target, zone, ring.damage)), `§6${label}`, owner)}`);
+    const line = takeHit(target, wholeDamage(reduced(target, zone, ring.damage)), `§6${label}`, owner);
+    lines.push(`§f${nameOf(target)} ${line}`);
+    tellVictim(target, line);
   }
   tell(owner, lines);
 }
@@ -258,7 +273,7 @@ export function reportStatus(word, entries, owner) {
         }
       }, Math.ceil(seconds * 20));
     } else {
-      target.onScreenDisplay?.setActionBar(`§f${word}`);
+      sayBar(target, `§f${word} ${info}`);
     }
     return `§f${nameOf(target)} ${word} ${info}`;
   });
@@ -293,6 +308,7 @@ export function reportDamage(gun, results, owner) {
     const bullets = Object.values(hit.zones).reduce((sum, count) => sum + count, 0);
     const text = takeHit(hit.target, damage, prefix, owner, bullets);
     lines.push(text);
+    tellVictim(hit.target, text);
   }
   return lines.length ? lines.join(" §8| ") : undefined;
 }
