@@ -1,0 +1,6 @@
+zyd:itemGroup.name.testing=Equipment for Testing
+zyd:itemGroup.name.ammo_knife=Ammo and Knife for Testing
+zyd:itemGroup.name.throwables=Throwables for Testing
+
+entity.zyd:dummy.name=Dummy
+item.spawn_egg.entity.zyd:dummy.name=ZYD Test Dummy

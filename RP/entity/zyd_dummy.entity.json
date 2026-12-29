@@ -1,0 +1,14 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "zyd:dummy",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/steve" },
+      "geometry": { "default": "geometry.zyd_dummy" },
+      "enable_attachables": true,
+      "render_controllers": ["controller.render.default"],
+      "spawn_egg": { "base_color": "#c8a064", "overlay_color": "#b03030" }
+    }
+  }
+}
