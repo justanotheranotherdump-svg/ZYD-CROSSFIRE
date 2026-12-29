@@ -1,0 +1,64 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:crafting_items_catalog": {
+    "categories": [
+      {
+        "category_name": "equipment",
+        "groups": [
+          {
+            "group_identifier": {
+              "name": "zyd:itemGroup.name.testing",
+              "icon": "zyd:los_tool"
+            },
+            "items": [
+              "zyd:los_tool",
+              "zyd:pistol",
+              "zyd:burst_pistol",
+              "zyd:auto_pistol",
+              "zyd:heavy_pistol",
+              "zyd:rifle",
+              "zyd:burst_rifle",
+              "zyd:scoped_rifle",
+              "zyd:marksman_rifle",
+              "zyd:sniper",
+              "zyd:shotgun",
+              "zyd:auto_shotgun",
+              "zyd:slug_shotgun",
+              "zyd:machine_gun",
+              "zyd:smg"
+            ]
+          },
+          {
+            "group_identifier": {
+              "name": "zyd:itemGroup.name.ammo_knife",
+              "icon": "zyd:knife"
+            },
+            "items": [
+              "zyd:knife",
+              "zyd:ammo_pistol",
+              "zyd:ammo_rifle",
+              "zyd:ammo_sniper",
+              "zyd:ammo_shotgun",
+              "zyd:ammo_machine_gun",
+              "zyd:ammo_smg"
+            ]
+          },
+          {
+            "group_identifier": {
+              "name": "zyd:itemGroup.name.throwables",
+              "icon": "zyd:grenade"
+            },
+            "items": [
+              "zyd:los_throw",
+              "zyd:grenade",
+              "zyd:flashbang",
+              "zyd:stun_grenade",
+              "zyd:smoke_grenade",
+              "zyd:molotov"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
