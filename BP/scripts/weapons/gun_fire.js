@@ -75,8 +75,9 @@ function fireRound(player, itemId, gun, scoped) {
     spread = ((usePattern ? gun.patternJitter : bloom * mode) + unscoped) * stance;
   }
   // Stunned by a stun grenade: the cone is pinned, so crouching, fire mode and
-  // bloom stop mattering until the stun is over.
-  if (isStunned(player.id)) spread = STUN_SPREAD;
+  // bloom stop mattering until the stun is over. In mid air the stun stacks on
+  // top of the jump penalty instead of replacing it.
+  if (isStunned(player.id)) spread = airborne ? spread + STUN_SPREAD : STUN_SPREAD;
   const pelletSpread = accurate ? 0 : gun.pelletSpread * stance;
   const shake = gun.shake * mode * (sneaking ? reduce(gun.sneakShakeReduce) : 1);
   const offset = patternOffset(gun.spreadPattern, shot);

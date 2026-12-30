@@ -5,7 +5,8 @@ import { lastShot } from "./spray_patterns.js";
 
 const GRACE_TICKS = 2;
 // Bullet spread, in degrees, while a stun grenade is in effect. It is pinned
-// to this value: sneaking, fire mode and bloom no longer change the cone.
+// to this value: sneaking, fire mode and bloom no longer change the cone. A
+// stunned player in mid air gets this added on top of the jump spread.
 export const STUN_SPREAD = 4;
 const states = new Map(); // player id + item id -> { spread, shot, tick }
 
