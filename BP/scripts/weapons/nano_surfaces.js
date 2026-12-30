@@ -69,7 +69,11 @@ export function toWorld(item, location, facing = "north", shift = [0, 0, 0]) {
 export function surfaceRole(surface, kind, parentMode = "solid") {
   const mode = surface.mode === "inherit" ? parentMode : surface.mode;
   const passes = mode === "projectile_pass" || mode === "walk_through";
-  if (kind === "throwable") return { collides: surface.bounce, replacesVoxels: surface.bounce || passes };
+  if (kind === "throwable") {
+    // Thrown objects are physical: only a Bounce surface replaces voxels for them,
+    // so Projectile Pass / Walk Through carve holes for bullets only.
+    return { collides: surface.bounce, replacesVoxels: surface.bounce };
+  }
   return { collides: surface.mode === "solid", replacesVoxels: passes };
 }
 

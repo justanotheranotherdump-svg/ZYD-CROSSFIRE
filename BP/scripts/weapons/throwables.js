@@ -89,7 +89,7 @@ function retire(session, reason) {
 }
 
 /** Compute a launch point that leaves the grenade outside a nearby wall. */
-function getLaunch(player, speed = DEFAULT_SPEED, passRoll) {
+function getLaunch(player, speed = DEFAULT_SPEED) {
   if (!player?.isValid) return { error: "player is not valid" };
 
   let direction;
@@ -104,7 +104,7 @@ function getLaunch(player, speed = DEFAULT_SPEED, passRoll) {
   if (length(direction) < 1e-6) return { error: "player aim direction is invalid" };
 
   const candidate = add(head, scale(direction, SPAWN_AHEAD));
-  const obstruction = castSegment(player.dimension, head, candidate, { radius: PROJECTILE_RADIUS, projectile: "throwable", passRoll });
+  const obstruction = castSegment(player.dimension, head, candidate, { radius: PROJECTILE_RADIUS, projectile: "throwable" });
   let origin = candidate;
 
   if (obstruction) {
@@ -334,9 +334,8 @@ function runTick() {
  */
 export function throwObject(player, options = {}) {
   const speed = safeSpeed(options.speed ?? throwSpeed);
-  // One Projectile Pass roll for this throw, reused for every block it meets.
-  const passRoll = Math.random();
-  const launch = getLaunch(player, speed, passRoll);
+  // Thrown objects are physical: Projectile Pass blocks stop them (guns only pass).
+  const launch = getLaunch(player, speed);
   if (launch.error) return launch;
 
   if (live.size >= MAX_LIVE) {
@@ -370,7 +369,7 @@ export function throwObject(player, options = {}) {
     age: 0,
     resting: false,
     // Swept cross-section: center plus four small offset rays.
-    cast: (from, to) => castSegment(player.dimension, from, to, { radius: PROJECTILE_RADIUS, projectile: "throwable", passRoll }),
+    cast: (from, to) => castSegment(player.dimension, from, to, { radius: PROJECTILE_RADIUS, projectile: "throwable" }),
   };
 
   live.set(session.id, session);
@@ -382,9 +381,7 @@ export function throwObject(player, options = {}) {
 /** Predict the same ballistic path for the aiming preview, without spawning. */
 export function predictThrowPath(player, options = {}) {
   const speed = safeSpeed(options.speed ?? throwSpeed);
-  // The preview cannot know the roll: it passes only at a 100% Pass Chance.
-  const passRoll = 0.999999;
-  const launch = getLaunch(player, speed, passRoll);
+  const launch = getLaunch(player, speed);
   if (launch.error) return launch;
 
   const state = makeThrowState(launch.origin, launch.velocity);
@@ -393,7 +390,7 @@ export function predictThrowPath(player, options = {}) {
   // Preview uses the same step size and body radius as the live grenade, so the
   // two paths agree.
   const radius = Math.max(0, Math.min(Number(options.radius ?? PROJECTILE_RADIUS), PROJECTILE_RADIUS));
-  const cast = (from, to) => castSegment(player.dimension, from, to, { radius, projectile: "throwable", passRoll });
+  const cast = (from, to) => castSegment(player.dimension, from, to, { radius, projectile: "throwable" });
 
   let firstImpact;
 

@@ -13,7 +13,7 @@
 // smaller boxes published by zyd:projectile_shape. We read those boxes and
 // pass through only their actual empty spaces.
 import { sub, add, scale, normalize, length, dot } from "../util/vec.js";
-import { looksNano, readShapeBoxes, passesThrough, cubeEnter, cubeExit } from "./nano_shapes.js";
+import { looksNano, readShapeBoxes, cubeEnter, cubeExit } from "./nano_shapes.js";
 import { normalFromFace } from "./throw_physics.js";
 import { distanceFromBlockFace } from "./block_face.js";
 import {
@@ -101,7 +101,7 @@ function finiteVector(value) {
  * a whole-block look-ahead; the actual fractional hit distance is reconstructed
  * from BlockRaycastHit.faceLocation and checked against the requested segment.
  */
-function castOne(dimension, from, direction, total, kind, passRoll) {
+function castOne(dimension, from, direction, total, kind) {
   let cursor = from;
   let spent = 0;
   let remaining = total;
@@ -133,9 +133,7 @@ function castOne(dimension, from, direction, total, kind, passRoll) {
     const block = blockHit.block;
     if (!block) return undefined;
     const local = sub(cursor, block.location);
-    let boxes = readShapeBoxes(block);
-    // A thrown object that rolled a pass ignores this block's voxels.
-    if (boxes && passRoll !== undefined && passesThrough(block, passRoll)) boxes = [];
+    const boxes = readShapeBoxes(block);
 
     if (boxes) {
       const covers = kind
@@ -238,8 +236,7 @@ function sweepOffsets(direction, radius) {
  * @param {import("@minecraft/server").Dimension} dimension
  * @param {{x:number,y:number,z:number}} from
  * @param {{x:number,y:number,z:number}} to
- * @param {{radius?:number, projectile?:"throwable", passRoll?:number}} [options] `passRoll`
- *   (0..1) lets the object go through Projectile Pass blocks. `projectile`
+ * @param {{radius?:number, projectile?:"throwable"}} [options] `projectile`
  *   turns on NanoBits Directional Collision Surfaces; without it they are ignored.
  */
 export function castSegment(dimension, from, to, options = {}) {
@@ -259,7 +256,7 @@ export function castSegment(dimension, from, to, options = {}) {
     // The centre ray looks past the end of the segment, because the body's
     // surface reaches a wall or floor before its centre does.
     const reach = isCentre ? total + radius * 4 : total;
-    const hit = castOne(dimension, rayOrigin, direction, reach, kind, options.passRoll);
+    const hit = castOne(dimension, rayOrigin, direction, reach, kind);
     if (!hit) continue;
 
     // A cast failure is not a clear path. Return it immediately so the caller
