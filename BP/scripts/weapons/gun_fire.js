@@ -2,7 +2,7 @@
 import { system, world } from "@minecraft/server";
 import { GUNS, triggerGap } from "./gun_config.js";
 import { resolveShot } from "./ballistics.js";
-import { nextSpread, offsetAim, scatter } from "./gun_spread.js";
+import { nextSpread, offsetAim, scatter, STUN_MIN_SPREAD } from "./gun_spread.js";
 import { patternOffset } from "./spray_patterns.js";
 import { reportDamage } from "./damage.js";
 import { canFire, useRound, ammoText } from "./ammo.js";
@@ -13,6 +13,7 @@ import { addHitMark } from "../feedback/hit_marks.js";
 import { closeScope, isScoped } from "../feedback/scope.js";
 import { actionBarLine } from "../feedback/shot_text.js";
 import { playShot } from "../feedback/sounds.js";
+import { isStunned } from "../feedback/stun_screen.js";
 
 const RANGE = 100; // blocks
 const lastShotTick = new Map(); // player id -> tick
@@ -73,6 +74,9 @@ function fireRound(player, itemId, gun, scoped) {
     // With a pattern, the only randomness is patternJitter.
     spread = ((usePattern ? gun.patternJitter : bloom * mode) + unscoped) * stance;
   }
+  // Stunned by a stun grenade: the aim never settles, so sneaking cannot
+  // tighten the cone below the floor.
+  if (isStunned(player.id)) spread = Math.max(spread, STUN_MIN_SPREAD);
   const pelletSpread = accurate ? 0 : gun.pelletSpread * stance;
   const shake = gun.shake * mode * (sneaking ? reduce(gun.sneakShakeReduce) : 1);
   const offset = patternOffset(gun.spreadPattern, shot);
