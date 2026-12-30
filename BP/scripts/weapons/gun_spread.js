@@ -4,9 +4,9 @@ import { add, scale, normalize } from "../util/vec.js";
 import { lastShot } from "./spray_patterns.js";
 
 const GRACE_TICKS = 2;
-// Minimum bullet spread, in degrees, while a stun grenade is in effect. Sneak
-// and fire-mode reductions can no longer take the cone below this.
-export const STUN_MIN_SPREAD = 4;
+// Bullet spread, in degrees, while a stun grenade is in effect. It is pinned
+// to this value: sneaking, fire mode and bloom no longer change the cone.
+export const STUN_SPREAD = 4;
 const states = new Map(); // player id + item id -> { spread, shot, tick }
 
 /** Spread and pattern bullet number for this shot; also grows both. */
