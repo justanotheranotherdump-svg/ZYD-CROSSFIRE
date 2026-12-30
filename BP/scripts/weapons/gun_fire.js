@@ -2,7 +2,7 @@
 import { system, world } from "@minecraft/server";
 import { GUNS, triggerGap } from "./gun_config.js";
 import { resolveShot } from "./ballistics.js";
-import { nextSpread, offsetAim, scatter, STUN_SPREAD } from "./gun_spread.js";
+import { nextSpread, offsetAim, scatter } from "./gun_spread.js";
 import { patternOffset } from "./spray_patterns.js";
 import { reportDamage } from "./damage.js";
 import { canFire, useRound, ammoText } from "./ammo.js";
@@ -16,6 +16,9 @@ import { playShot } from "../feedback/sounds.js";
 import { isStunned } from "../feedback/stun_screen.js";
 
 const RANGE = 100; // blocks
+// Spread in degrees while a stun grenade is in effect. Grounded: exactly this.
+// Mid air: the jump spread plus this. Lives here so this file stays self-contained.
+const STUN_SPREAD = 4;
 const lastShotTick = new Map(); // player id -> tick
 
 /** Pulls the trigger of the held gun, if this button is the shoot button. */
