@@ -71,7 +71,7 @@ export const THROWABLES = {
   flashbang: throwable({
     item: "zyd:flashbang", label: "Flashbang", effect: "flash",
     fuseSeconds: 2,
-    radius: 30, // blocks
+    radius: 38, // blocks
     holdSeconds: 1.5, // fully white
     fadeSeconds: 2.5, // then fades out
     lookAwayMultiplier: 0.3, // shorter if you are not facing it (1 = same)
